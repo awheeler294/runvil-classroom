@@ -1,10 +1,17 @@
 use std::io::stdin;
 
+use gateway_client::{
+    CompletionOptions, CompletionResult, GatewayClient, GatewayEndpoint, Message, Role,
+    SecretString,
+};
+
 use runvil::{
     Harness, Host, RunSetup,
     harness::{FindTextPrompt, MemoryRecorder, OfflineBroker, Timer},
 };
+
 use serde_json::json;
+
 const PROMPT_NAME: &str = "greet.md";
 
 const PROMPT: &str = r#"---
@@ -35,6 +42,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     //
     // dbg!(&prompt_arg);
     // dbg!(&output_path);
+
+    let client = GatewayClient::new(
+        GatewayEndpoint::new("http://127.0.0.1:33749/v1")?,
+        SecretString::new("ea6781b644faac93ee600e587f316a6af8a0f0c34986cbe244120514c8b68ef0")?,
+    );
+
+    let messages = [Message::text(Role::User, "Why is the sky blue?")];
+
+    let completion = client
+        .complete(
+            &messages,
+            None,
+            &CompletionOptions::new("anthropic/claude-opus-5-5"),
+            |_piece| {},
+        )
+        .await?;
+
+    if let CompletionResult::Text(answer) = completion.result() {
+        println!("{answer}");
+    }
 
     println!();
     let mut quit = false;

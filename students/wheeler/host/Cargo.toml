@@ -6,5 +6,5 @@ edition = "2024"
 [dependencies]
 runvil = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-harness", rev = "beeb693" }
 serde_json = "1.0.157"
-tokio = { version = "1.54.2", features = ["full"] }
-# harness-gateway-client = { version = "0.3.0", git = "https://github.com/cppalliance/runvil-harness", rev = "5bca6f9" }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros"] }
+gateway-client = { version = "0.1.0", git = "https://github.com/cppalliance/gateway-client", rev = "619af04" }

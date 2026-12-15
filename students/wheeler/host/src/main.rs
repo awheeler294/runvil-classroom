@@ -1,66 +1,69 @@
-use std::{env, fs, io, path::PathBuf, sync::Arc};
+use std::io::stdin;
 
 use runvil::{
-    Harness, Host,
-    harness::{Packs, Timer},
-    plugin::PackRegistry,
+    Harness, Host, RunSetup,
+    harness::{FindTextPrompt, MemoryRecorder, OfflineBroker, Timer},
 };
+use serde_json::json;
+const PROMPT_NAME: &str = "greet.md";
 
-fn main() {
-    println!("Hello, world!");
+const PROMPT: &str = r#"---
+name: greet
+description: Greets the operator by name
+runvil: 0
+---
 
-    let mut arg_iter = env::args().skip(1);
+## Answer
 
-    let (Some(prompt_arg), Some(output_arg)) = (arg_iter.next(), arg_iter.next()) else {
-        eprintln!("usage: host <prompt> <output-dir>");
-        std::process::exit(2);
-    };
+```lua
+return 'Hello, ' .. args.text .. '.'
+```
+"#;
 
-    let prompt_path = PathBuf::from(&prompt_arg);
-    let output_path = PathBuf::from(&output_arg);
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // println!("Hello, world!");
+    //
+    // let mut arg_iter = env::args().skip(1);
+    //
+    // let (Some(prompt_arg), Some(output_arg)) = (arg_iter.next(), arg_iter.next()) else {
+    //     eprintln!("usage: host <prompt> <output-dir>");
+    //     std::process::exit(2);
+    // };
+    //
+    // let output_path = PathBuf::from(&output_arg);
+    //
+    // dbg!(&prompt_arg);
+    // dbg!(&output_path);
 
-    if !prompt_path.is_file() {
-        eprintln!("Cannot find prompt file {prompt_path:?}");
-        std::process::exit(3);
+    println!();
+    let mut quit = false;
+
+    while !quit {
+        let mut buffer = String::new();
+        println!("What is your name?");
+
+        stdin().read_line(&mut buffer)?;
+
+        let name = buffer.trim();
+        let args = json!({"text":name});
+
+        let host = Host::builder(FindTextPrompt::new(PROMPT_NAME, PROMPT)).build();
+        let prompt = host.parse(PROMPT_NAME).expect("Could not parse prompt");
+        let setup =
+            RunSetup::new(MemoryRecorder::new(), OfflineBroker, HostTimer).args(args.to_string());
+
+        let harness = Harness::new(host, prompt, setup);
+        let greeting = harness.run().await?.result?;
+
+        println!("\nResponse: {greeting}\n");
+
+        if name.to_lowercase() == "quit" {
+            quit = true;
+        }
     }
 
-    let prompt_dir = {
-        let Some(prompt_dir) = prompt_path.parent() else {
-            eprintln!("Cannot find parent directory of {prompt_path:?}");
-            std::process::exit(4);
-        };
-
-        PathBuf::from(prompt_dir)
-    };
-
-    dbg!(&prompt_path);
-    dbg!(&output_path);
-
-    let find = move |name: &str| -> Result<String, runvil::Error> {
-        let path = prompt_dir.join(name);
-
-        fs::read_to_string(&path).map_err(|err| {
-            let code = if err.kind() == io::ErrorKind::NotFound {
-                runvil::ErrorCode::NotFound
-            } else {
-                runvil::ErrorCode::Io
-            };
-
-            runvil::Error::new(code, format!("{}: {err}", path.display()), code.prose())
-        })
-    };
-
-    let registry = PackRegistry::new();
-
-    let packs = Packs::new(registry);
-
-    let host = Host {
-        packs,
-        prompts: Arc::new(find),
-        timer: Arc::new(HostTimer),
-    };
-
-    // let harness = Harness::new(host, prompt, setup)
+    Ok(())
 }
 
 struct HostTimer;

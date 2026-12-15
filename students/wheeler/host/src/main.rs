@@ -1,7 +1,7 @@
 use std::io::stdin;
 
 use gateway_client::{
-    CompletionOptions, CompletionResult, GatewayClient, GatewayEndpoint, Message, Role,
+    CompletionOptions, CompletionResult, Gateway, GatewayClient, GatewayEndpoint, Message, Role,
     SecretString,
 };
 
@@ -61,10 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("\nResponse: {greeting}\n");
 
-    let client = GatewayClient::new(
-        GatewayEndpoint::new("http://127.0.0.1:33749/v1")?,
-        SecretString::new("ea6781b644faac93ee600e587f316a6af8a0f0c34986cbe244120514c8b68ef0")?,
-    );
+    let client = Gateway::find()?.client();
 
     println!();
 
